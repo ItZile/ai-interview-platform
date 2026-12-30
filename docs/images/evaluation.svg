@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1118" height="914" viewBox="0 0 1118 914" role="img" aria-labelledby="title description">
+  <title id="title">一次冷缓存流式评分的成功路径</title>
+  <desc id="description">同键请求的首个执行者在锁内复查后发起模型调用。浏览器收到预览分片后，应用完成结果校验和缓存，再确认写入并返回最终评分。</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 10 5 0 10Z" fill="#45607b"/>
+    </marker>
+    <marker id="back" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 10 5 0 10Z" fill="#08776c"/>
+    </marker>
+    <style>
+      text { font-family: "Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif; font-size:17px; fill:#19334d }
+      .bold { font-size:19px; font-weight:700 }
+      .dim { font-size:16px; fill:#435f76 }
+      .green { fill:#06695f; font-weight:600 }
+      .white { fill:#fff; font-weight:600 }
+      .flow,.return { fill:none; stroke-width:2; stroke:#45607b; marker-end:url(#arrow) }
+      .return { stroke:#08776c; stroke-dasharray:6 4; marker-end:url(#back) }
+    </style>
+  </defs>
+  <rect width="100%" height="100%" fill="#f5f8fb" rx="14"/>
+  <g text-anchor="middle">
+    <path d="M88 66V885" stroke="#aac0d0" stroke-dasharray="4 5"/>
+    <rect x="12" y="15" width="152" height="51" rx="9" fill="#086d65"/>
+    <text x="88" y="47" class="white">浏览器</text>
+    <path d="M270 66V885" stroke="#aac0d0" stroke-dasharray="4 5"/>
+    <rect x="194" y="15" width="152" height="51" rx="9" fill="#17334c"/>
+    <text x="270" y="47" class="white">评分控制器</text>
+    <path d="M453 66V885" stroke="#aac0d0" stroke-dasharray="4 5"/>
+    <rect x="377" y="15" width="152" height="51" rx="9" fill="#17334c"/>
+    <text x="453" y="47" class="white">AiService</text>
+    <path d="M633 66V885" stroke="#aac0d0" stroke-dasharray="4 5"/>
+    <rect x="557" y="15" width="152" height="51" rx="9" fill="#17334c"/>
+    <text x="633" y="47" class="white">Redis</text>
+    <path d="M817 66V885" stroke="#aac0d0" stroke-dasharray="4 5"/>
+    <rect x="741" y="15" width="152" height="51" rx="9" fill="#17334c"/>
+    <text x="817" y="47" class="white">模型实现</text>
+    <path d="M1017 66V885" stroke="#aac0d0" stroke-dasharray="4 5"/>
+    <rect x="927" y="15" width="180" height="51" rx="9" fill="#086d65"/>
+    <text x="1017" y="47" class="white">保存服务 / MySQL</text>
+    <rect x="22" y="85" width="1074" height="37" rx="6" fill="#e2ecf4"/>
+    <text x="39" y="110" text-anchor="start" class="bold">01　提交回答，选出当前进程的执行者</text>
+    <text x="179" y="157">POST 流式评分</text>
+    <path d="M88 166H267" class="flow"/>
+    <text x="361.5" y="202">异步执行评分</text>
+    <path d="M270 211H450" class="flow"/>
+    <text x="543" y="247">查缓存，未命中</text>
+    <path d="M453 256H630" class="flow"/>
+    <text x="543" y="292">抢锁，复查仍空</text>
+    <path d="M453 301H630" class="flow"/>
+    <rect x="22" y="322" width="1074" height="37" rx="6" fill="#e2ecf4"/>
+    <text x="39" y="347" text-anchor="start" class="bold">02　通过容错检查后生成评分，逐段推送预览</text>
+    <text x="635" y="396">通过调用护栏，开始流式生成</text>
+    <path d="M453 405H814" class="flow"/>
+    <rect x="52" y="425" width="801" height="106" rx="9" fill="#e4f4ee" fill-opacity="0.72" stroke="#96cbbc"/>
+    <text x="76" y="451" class="green" text-anchor="start">每个分片</text>
+    <text x="635" y="460" class="green">返回文本分片</text>
+    <path d="M817 469H456" class="return"/>
+    <text x="361.5" y="503" class="green">累积并回调</text>
+    <path d="M453 512H273" class="return"/>
+    <text x="179" y="503" class="green">delta 预览</text>
+    <path d="M270 512H91" class="return"/>
+    <text x="543" y="569">校验后写入并解锁</text>
+    <path d="M453 578H630" class="flow"/>
+    <text x="361.5" y="613" class="green">返回完整评分</text>
+    <path d="M453 622H273" class="return"/>
+    <rect x="22" y="642" width="1074" height="37" rx="6" fill="#e2ecf4"/>
+    <text x="39" y="667" text-anchor="start" class="bold">03　每个请求各自确认写入，再发送最终结果</text>
+    <text x="643.5" y="715">按用户和会话幂等键提交异步事务，最多等待 5 秒</text>
+    <path d="M270 724H1014" class="flow"/>
+    <text x="643.5" y="768" class="green">插入成功，或唯一键冲突后回查到已保存的评分</text>
+    <path d="M1017 777H273" class="return"/>
+    <text x="179" y="819" class="green">done 最终评分</text>
+    <path d="M270 828H91" class="return"/>
+    <rect x="22" y="851" width="1074" height="45" rx="7" fill="#fff0d9"/>
+    <text x="559" y="880" fill="#854d0f">若写入未确认，控制器尝试发送 error（SAVE_UNCONFIRMED）并结束连接。此时后台事务仍可能提交。</text>
+  </g>
+</svg>

@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Java quality and SSE
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Test the browser SSE parser
+        run: node scripts/test-score-stream.cjs
+      - name: Check Java formatting, run tests and package the app
+        run: mvn -B -ntp -Pquality clean verify
+      - name: Collect JaCoCo coverage and test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: java-reports
+          retention-days: 7
+          if-no-files-found: warn
+          path: |
+            target/site/jacoco/
+            target/surefire-reports/TEST-*.xml
+
+  integration:
+    name: MySQL, Redis and HTTP
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Verify PDF upload, scoring, streaming and database idempotency
+        run: python3 scripts/compose.py test
+      - name: Check real-mode startup without calling an external model
+        run: python3 scripts/compose.py test-real
+      - name: Verify cross-instance merging and cross-session persistence
+        run: python3 scripts/compose.py test-dual
+      - name: Collect dual-instance counters
+        uses: actions/upload-artifact@v7
+        with:
+          name: dual-instance-check
+          retention-days: 7
+          if-no-files-found: error
+          path: target/dual-check.json
+      - name: Verify recovery after model and database failures
+        run: python3 scripts/compose.py test-recovery
+      - name: Collect failure and recovery results
+        uses: actions/upload-artifact@v7
+        with:
+          name: recovery-check
+          retention-days: 7
+          if-no-files-found: error
+          path: target/recovery-check.json

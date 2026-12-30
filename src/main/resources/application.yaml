@@ -1,0 +1,74 @@
+spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/interview_platform?serverTimezone=Asia/Shanghai
+    username: ${SPRING_DATASOURCE_USERNAME:root}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  ai:
+    # 仅在外层 Resilience4j 按业务阶段重试。
+    retry:
+      max-attempts: 1
+    openai:
+      api-key: ${DEEPSEEK_API_KEY:}
+      base-url: https://api.deepseek.com
+      chat:
+        options:
+          model: deepseek-chat
+      audio:
+        speech:
+          enabled: false
+        transcription:
+          enabled: false
+  data:
+    redis:
+      host: localhost
+      port: 6379
+server:
+  address: 127.0.0.1
+  servlet:
+    encoding:
+      charset: UTF-8
+      force: true
+ai:
+  guard:
+    enable: true
+    rate-limit:
+      enable: true
+      max-requests-per-second: 10
+    circuit-sliding-window-size: 50
+    circuit-failure-rate-threshold: 50
+    circuit-open-state-wait-millis: 30000
+    stages:
+      RESUME_QUESTION_GEN:
+        timeout-millis: 20000
+        max-concurrent-calls: 4
+        retry-count: 0
+      ANSWER_EVALUATE:
+        timeout-millis: 20000
+        max-concurrent-calls: 8
+        retry-count: 1
+        retry-wait-millis: 100
+      CHAT_STREAM:
+        timeout-millis: 10000
+        max-concurrent-calls: 4
+        retry-count: 0
+logging:
+  pattern:
+    console: "%d{HH:mm:ss.SSS} [%X{traceId:-N/A}] [%thread] %-5level %logger{36} - %msg%n"
+  level:
+    com.example: INFO
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  metrics:
+    tags:
+      application: ai-interview-platform
+    distribution:
+      # 客户端分位数仅代表单个实例，不能直接跨实例聚合。
+      percentiles:
+        ai_call_latency: 0.5,0.95,0.99
+      percentiles-histogram:
+        ai_call_latency: false

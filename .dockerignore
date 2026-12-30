@@ -1,0 +1,9 @@
+# 仅发送 Maven 构建所需的文件。
+**
+!pom.xml
+!src/main/java/**/*.java
+!src/main/resources/application.yaml
+!src/main/resources/application-mock.yaml
+!src/main/resources/scripts/*.lua
+!src/main/resources/sql/schema.sql
+!src/main/resources/static/index.html

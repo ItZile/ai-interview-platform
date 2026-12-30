@@ -1,0 +1,14 @@
+# 只使用本地规则，跳过与模型供应商相关的自动配置。
+spring:
+  ai:
+    chat:
+      client:
+        enabled: false
+    model:
+      chat: none
+      embedding: none
+      image: none
+      moderation: none
+      audio:
+        speech: none
+        transcription: none

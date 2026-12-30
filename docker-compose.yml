@@ -1,0 +1,68 @@
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+      MYSQL_DATABASE: interview_platform
+      MYSQL_USER: interview_app
+      MYSQL_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:?Set SPRING_DATASOURCE_PASSWORD in .env}
+      TZ: Asia/Shanghai
+    volumes:
+      - type: bind
+        source: ./src/main/resources/sql/schema.sql
+        target: /docker-entrypoint-initdb.d/01-schema.sql
+        read_only: true
+        bind:
+          create_host_path: false
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      # 使用业务账号和 TCP 连接，等待首次建表和幂等索引创建完成。
+      test:
+        - CMD-SHELL
+        - >-
+          MYSQL_PWD="$$MYSQL_PASSWORD" mysql --protocol=TCP -h 127.0.0.1
+          -u "$$MYSQL_USER" -D "$$MYSQL_DATABASE" -Nse
+          "SELECT GROUP_CONCAT(column_name ORDER BY seq_in_index)
+          FROM information_schema.statistics WHERE table_schema = DATABASE()
+          AND table_name = 'interview_record' AND index_name = 'uk_user_idem'
+          AND non_unique = 0" | grep -qx 'user_id,idempotency_key'
+      interval: 5s
+      timeout: 4s
+      retries: 20
+      start_period: 30s
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_0900_ai_ci
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -qx PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build: .
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      JWT_SECRET_BASE64: ${JWT_SECRET_BASE64:?Set JWT_SECRET_BASE64 in .env}
+      DEMO_LOGIN_PASSWORD: ${DEMO_LOGIN_PASSWORD:?Set DEMO_LOGIN_PASSWORD in .env}
+      # 仅显式 mock 模式允许空密钥，真实模式由应用启动检查拒绝空值。
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-default}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/interview_platform?serverTimezone=Asia/Shanghai
+      SPRING_DATASOURCE_USERNAME: interview_app
+      SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:?Set SPRING_DATASOURCE_PASSWORD in .env}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: "6379"
+      SERVER_SHUTDOWN: graceful
+      SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE: 30s
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+    stop_grace_period: 50s
+
+volumes:
+  mysql-data:

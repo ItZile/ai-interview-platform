@@ -1,0 +1,146 @@
+[
+  {
+    "session": "cold1",
+    "requests": 100,
+    "ok": 100,
+    "rejected": 0,
+    "model_calls": 1,
+    "launch_ms": 14.15,
+    "p50_ms": 833.18,
+    "p95_ms": 893.48,
+    "p99_ms": 907.98,
+    "counters": {
+      "ai_cache_total{application=\"ai-interview-platform\",result=\"miss\",stage=\"ANSWER_EVALUATE\"}": 1,
+      "ai_call_total{application=\"ai-interview-platform\",result=\"success\",stage=\"ANSWER_EVALUATE\"}": 1,
+      "ai_call_attempts_total{application=\"ai-interview-platform\",stage=\"ANSWER_EVALUATE\"}": 1,
+      "ai_singleflight_total{application=\"ai-interview-platform\",role=\"follower\",stage=\"ANSWER_EVALUATE\"}": 99,
+      "ai_singleflight_total{application=\"ai-interview-platform\",role=\"leader\",stage=\"ANSWER_EVALUATE\"}": 1,
+      "interview_save_total{application=\"ai-interview-platform\",result=\"duplicate\"}": 99,
+      "interview_save_total{application=\"ai-interview-platform\",result=\"inserted\"}": 1
+    },
+    "db_rows": 1
+  },
+  {
+    "session": "cold2",
+    "requests": 100,
+    "ok": 100,
+    "rejected": 0,
+    "model_calls": 1,
+    "launch_ms": 11.86,
+    "p50_ms": 611.5,
+    "p95_ms": 673.96,
+    "p99_ms": 679.33,
+    "counters": {
+      "ai_cache_total{application=\"ai-interview-platform\",result=\"miss\",stage=\"ANSWER_EVALUATE\"}": 1,
+      "ai_call_total{application=\"ai-interview-platform\",result=\"success\",stage=\"ANSWER_EVALUATE\"}": 1,
+      "ai_call_attempts_total{application=\"ai-interview-platform\",stage=\"ANSWER_EVALUATE\"}": 1,
+      "ai_singleflight_total{application=\"ai-interview-platform\",role=\"follower\",stage=\"ANSWER_EVALUATE\"}": 99,
+      "ai_singleflight_total{application=\"ai-interview-platform\",role=\"leader\",stage=\"ANSWER_EVALUATE\"}": 1,
+      "interview_save_total{application=\"ai-interview-platform\",result=\"duplicate\"}": 99,
+      "interview_save_total{application=\"ai-interview-platform\",result=\"inserted\"}": 1
+    },
+    "db_rows": 1
+  },
+  {
+    "session": "cold3",
+    "requests": 100,
+    "ok": 100,
+    "rejected": 0,
+    "model_calls": 1,
+    "launch_ms": 16.25,
+    "p50_ms": 598.33,
+    "p95_ms": 648.1,
+    "p99_ms": 655.22,
+    "counters": {
+      "ai_cache_total{application=\"ai-interview-platform\",result=\"miss\",stage=\"ANSWER_EVALUATE\"}": 1,
+      "ai_call_total{application=\"ai-interview-platform\",result=\"success\",stage=\"ANSWER_EVALUATE\"}": 1,
+      "ai_call_attempts_total{application=\"ai-interview-platform\",stage=\"ANSWER_EVALUATE\"}": 1,
+      "ai_singleflight_total{application=\"ai-interview-platform\",role=\"follower\",stage=\"ANSWER_EVALUATE\"}": 99,
+      "ai_singleflight_total{application=\"ai-interview-platform\",role=\"leader\",stage=\"ANSWER_EVALUATE\"}": 1,
+      "interview_save_total{application=\"ai-interview-platform\",result=\"duplicate\"}": 99,
+      "interview_save_total{application=\"ai-interview-platform\",result=\"inserted\"}": 1
+    },
+    "db_rows": 1
+  },
+  {
+    "session": "reuse",
+    "requests": 100,
+    "ok": 100,
+    "rejected": 0,
+    "model_calls": 0,
+    "launch_ms": 11.97,
+    "p50_ms": 94.04,
+    "p95_ms": 149.92,
+    "p99_ms": 155.96,
+    "counters": {
+      "ai_cache_total{application=\"ai-interview-platform\",result=\"hit\",stage=\"ANSWER_EVALUATE\"}": 20,
+      "ai_singleflight_total{application=\"ai-interview-platform\",role=\"follower\",stage=\"ANSWER_EVALUATE\"}": 80,
+      "ai_singleflight_total{application=\"ai-interview-platform\",role=\"leader\",stage=\"ANSWER_EVALUATE\"}": 20,
+      "interview_save_total{application=\"ai-interview-platform\",result=\"duplicate\"}": 99,
+      "interview_save_total{application=\"ai-interview-platform\",result=\"inserted\"}": 1
+    },
+    "db_rows": 1
+  },
+  {
+    "session": "stream",
+    "requests": 1,
+    "ok": 1,
+    "rejected": 0,
+    "model_calls": 1,
+    "launch_ms": 0.0,
+    "p50_ms": 796.66,
+    "p95_ms": 796.66,
+    "p99_ms": 796.66,
+    "counters": {
+      "ai_cache_total{application=\"ai-interview-platform\",result=\"miss\",stage=\"ANSWER_EVALUATE\"}": 1,
+      "ai_call_total{application=\"ai-interview-platform\",result=\"success\",stage=\"ANSWER_EVALUATE\"}": 1,
+      "ai_call_attempts_total{application=\"ai-interview-platform\",stage=\"ANSWER_EVALUATE\"}": 1,
+      "ai_singleflight_total{application=\"ai-interview-platform\",role=\"leader\",stage=\"ANSWER_EVALUATE\"}": 1,
+      "interview_save_total{application=\"ai-interview-platform\",result=\"inserted\"}": 1
+    },
+    "db_rows": 1
+  },
+  {
+    "session": "dual",
+    "requests": 100,
+    "ok": 100,
+    "rejected": 0,
+    "model_calls": 1,
+    "launch_ms": 9.65,
+    "p50_ms": 715.62,
+    "p95_ms": 769.29,
+    "p99_ms": 778.54,
+    "counters": {
+      "ai_cache_total{application=\"ai-interview-platform\",result=\"miss\",stage=\"ANSWER_EVALUATE\"}": 1,
+      "ai_call_total{application=\"ai-interview-platform\",result=\"success\",stage=\"ANSWER_EVALUATE\"}": 1,
+      "ai_call_attempts_total{application=\"ai-interview-platform\",stage=\"ANSWER_EVALUATE\"}": 1,
+      "ai_singleflight_total{application=\"ai-interview-platform\",role=\"follower\",stage=\"ANSWER_EVALUATE\"}": 98,
+      "ai_singleflight_total{application=\"ai-interview-platform\",role=\"leader\",stage=\"ANSWER_EVALUATE\"}": 2,
+      "interview_save_total{application=\"ai-interview-platform\",result=\"duplicate\"}": 99,
+      "interview_save_total{application=\"ai-interview-platform\",result=\"inserted\"}": 1,
+      "ai_cache_total{application=\"ai-interview-platform\",result=\"lock_hit\",stage=\"ANSWER_EVALUATE\"}": 1
+    },
+    "db_rows": 1
+  },
+  {
+    "session": "limited",
+    "requests": 100,
+    "ok": 10,
+    "rejected": 90,
+    "model_calls": 1,
+    "launch_ms": 13.48,
+    "p50_ms": 701.6,
+    "p95_ms": 712.3,
+    "p99_ms": 712.3,
+    "counters": {
+      "ai_cache_total{application=\"ai-interview-platform\",result=\"miss\",stage=\"ANSWER_EVALUATE\"}": 1,
+      "ai_call_total{application=\"ai-interview-platform\",result=\"success\",stage=\"ANSWER_EVALUATE\"}": 1,
+      "ai_call_attempts_total{application=\"ai-interview-platform\",stage=\"ANSWER_EVALUATE\"}": 1,
+      "ai_singleflight_total{application=\"ai-interview-platform\",role=\"follower\",stage=\"ANSWER_EVALUATE\"}": 9,
+      "ai_singleflight_total{application=\"ai-interview-platform\",role=\"leader\",stage=\"ANSWER_EVALUATE\"}": 1,
+      "interview_save_total{application=\"ai-interview-platform\",result=\"duplicate\"}": 9,
+      "interview_save_total{application=\"ai-interview-platform\",result=\"inserted\"}": 1
+    },
+    "db_rows": 1
+  }
+]
