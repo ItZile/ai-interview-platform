@@ -46,6 +46,56 @@ public class MockInterviewModel implements InterviewModel {
     }
 
     @Override
+    public String questions(String resume, InterviewPlan plan) {
+        if (plan.equals(InterviewPlan.DEFAULT)) return questions(resume);
+        String topic =
+                switch (plan.role()) {
+                    case "前端" -> "页面渲染与接口请求";
+                    case "测试开发" -> "接口自动化与回归测试";
+                    default ->
+                            resume.toLowerCase(Locale.ROOT).contains("redis")
+                                    ? "Redis 缓存"
+                                    : "服务端接口";
+                };
+        String scenario =
+                switch (plan.level()) {
+                    case "实习" -> "在课程项目中";
+                    case "校招" -> "结合简历中的项目";
+                    case "初级" -> "在日常迭代中";
+                    default -> "面对生产环境的突发流量";
+                };
+        var prompts =
+                List.of(
+                        "最重要的工作原理是什么？",
+                        "常见的故障有哪些？",
+                        "如何设计可复现的验证？",
+                        "如何处理超时和重试？",
+                        "怎样避免重复操作？",
+                        "核心性能指标有哪些？",
+                        "如何定位最慢的步骤？",
+                        "如何应对依赖不可用？",
+                        "有哪些可替代方案？",
+                        "如何评估优化是否值得上线？");
+        String direction =
+                switch (plan.focus()) {
+                    case "项目深挖" -> "以你实际负责的模块为例，";
+                    case "基础八股" -> "从基础原理出发，";
+                    default -> "结合原理和实践，";
+                };
+        var result = new StringBuilder();
+        for (int i = 0; i < plan.count(); i++)
+            result.append(i + 1)
+                    .append(". ")
+                    .append(scenario)
+                    .append("，")
+                    .append(direction)
+                    .append(topic)
+                    .append(prompts.get(i))
+                    .append("\n");
+        return result.toString().strip();
+    }
+
+    @Override
     public String evaluate(String question, String answer) {
         String text = answer.strip().toLowerCase(Locale.ROOT);
         boolean mechanism =
@@ -99,7 +149,9 @@ public class MockInterviewModel implements InterviewModel {
 
     @Override
     public Flux<String> chat(List<String> history) {
-        boolean repeated = history.size() > 1;
+        boolean repeated =
+                history.stream().anyMatch(line -> line.startsWith("assistant:"))
+                        || (history.size() > 1 && !history.get(0).startsWith("原题："));
         String topic =
                 history.stream().anyMatch(line -> line.toLowerCase(Locale.ROOT).contains("redis"))
                         ? "Redis 热点键失效"

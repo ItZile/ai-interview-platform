@@ -36,10 +36,13 @@ public class AiDistributedDedupService {
         metrics.counter("ai_lock_attempts_total", "stage", stage).increment();
         try {
             // 不指定租期，由 Redisson 看门狗续期。等待超时禁止绕过锁调用模型。
-            if (!lock.tryLock(45, TimeUnit.SECONDS)) {
-                metrics.counter("ai_cache_total", "stage", stage, "result", "lock_timeout")
-                        .increment();
-                throw new AiGuardException(AiErrorCode.AI_TIMEOUT, stage, "等待其他实例生成结果超时");
+            if (!lock.tryLock(0, TimeUnit.SECONDS)) {
+                metrics.counter("ai_lock_waits_total", "stage", stage).increment();
+                if (!lock.tryLock(45, TimeUnit.SECONDS)) {
+                    metrics.counter("ai_cache_total", "stage", stage, "result", "lock_timeout")
+                            .increment();
+                    throw new AiGuardException(AiErrorCode.AI_TIMEOUT, stage, "等待其他实例生成结果超时");
+                }
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

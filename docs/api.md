@@ -11,10 +11,18 @@
 | `GET /ai/mode` | 否 | 无 | JSON 字符串 `"MOCK"` 或 `"REAL"` |
 | `POST /user/login` | 否 | 表单 `username`、`password` | 文本，取 `Token:` 后的 JWT |
 | `GET /demo/resume.pdf` | 是 | 仅模拟模式 | 示例 PDF |
-| `POST /resume/upload` | 是 | `multipart/form-data`，文件字段 `file` | 题目文本 |
+| `POST /resume/upload` | 是 | `multipart/form-data`，文件字段 `file`，可选 `role`、`level`、`focus`、`count` | 题目文本 |
+| `POST /resume/analyze` | 是 | 文件字段 `file` | 本地提取的技术词、项目原文和建议方向 |
+| `POST /ai/follow-up` | 是 | 表单 `sessionId`、`question`、`answer`、`message` | SSE 事件 `delta`、`done`、`error`，数据为含 `text` 的对象 |
+| `POST /interview/reports` | 是 | 报告 JSON 和 `X-Workspace` | 同会话覆盖更新，返回布尔值 |
+| `GET /interview/reports` | 是 | `X-Workspace`，页码 `page` 从 1 开始 | `reports` 和 `more`，每页最多 5 份 |
+| `DELETE /interview/reports/{session}` | 是 | `X-Workspace` | 是否删除该报告 |
+| `GET /interview/metrics` | 演示管理员 | 无 | 当前实例出题、评分与落库指标 |
 | `POST /interview/evaluate` | 是 | 评分表单 | JSON 对象，`data` 为评分 JSON 字符串 |
 | `POST /interview/evaluate/stream` | 是 | 评分表单 | 具名 SSE 事件 |
 | `GET /ai/stream` | 是 | 查询参数 `sessionId`、`message` | SSE 文本流 |
+
+默认配置为 Java 后端、校招、综合面试、3 题。可用值参见 [InterviewPlan](../src/main/java/com/example/model/InterviewPlan.java)。计时只在浏览器进行。模型返回非标准编号时，页面保留无法拆分的原文，题量以识别结果为准。
 
 评分接口接收 `application/x-www-form-urlencoded` 表单。请传入 `question`、`userAnswer` 和 `sessionId`。省略会话 ID 时使用 `default`。显式传入空白 ID 或超过 64 个字符时返回 HTTP 400。浏览器每次成功上传简历后生成新会话 ID。
 
@@ -48,7 +56,15 @@ $response.Content
 | `done` | `technicalScore`、`expressionScore`、`logicScore`、`suggestion` | 显示已确认保存的评分，替换预览 |
 | `error` | `code`、`message` | 显示错误，结束本次接收 |
 
-三个分数必须是 1 至 10 的整数，建议不能为空。若连接关闭前没有收到终止事件，页面会提示中断。解析逻辑见[浏览器页面](../src/main/resources/static/index.html)和[分片测试](../scripts/test-score-stream.cjs)。
+三个分数必须是 1 至 10 的整数，建议不能为空。若连接关闭前没有收到终止事件，页面会提示中断。详见[题目与评分流解析](../frontend/src/stream.ts)、[页面交互](../frontend/src/store.ts)和[分片测试](../frontend/test/stream.test.ts)。
+
+浏览器在同一轮面试中复用 `sessionId`，每次评分只提交选中题目的正文和对应回答。无法可靠拆分的题目会保留为整段。练习记录仅展示当前页面收到有效 `done` 的答案，同一会话同题的相同回答重复提交只保留一条。刷新或退出登录会清空本页记录，主动保存的历史报告须在同一浏览器登录后单独查看。
+
+## 报告存储
+
+[前端归档请求](../frontend/src/archive.ts)把浏览器生成的 32 字节随机值编码为 64 位十六进制字符串，作为 `X-Workspace` 发送。不要分享此值。服务端按 JWT 用户、模型模式和工作区摘要隔离报告。共享演示账号无法隔离同一浏览器配置下的不同使用者。
+
+报告包含 `session`、`started` 和 `entries`。每题提交序号、题目、回答、评分时间和收藏标志。服务端用会话及问答重新计算业务幂等键，从评分记录回查已保存的分数和建议，不采信浏览器提交的分数。删除报告不会删除异步评分记录或 Redis 对话。报告均分取每道题当前回答已确认的三个分数等权平均，乘以 10 后四舍五入。用时从出题完成到参与统计的最后一次新评分，包含中途离开页面的时间。
 
 ## 失败时如何处理
 
@@ -79,13 +95,14 @@ $metrics.Content -split "\n" | Where-Object { $_ -match '^(ai_|interview_save_)'
 | `ai_singleflight_total` | 按阶段和角色区分本地执行者 `leader` 与等待者 `follower` |
 | `ai_cache_total` | `hit` 为直接命中，`lock_hit` 为拿锁后命中，`miss` 为需要计算，`lock_timeout` 为等锁超时 |
 | `ai_lock_attempts_total` | 按阶段记录首次查缓存未命中后发起的加锁尝试，包括立即获锁、等待后获锁、超时和中断。直接命中缓存或在进程内合并时不增加 |
+| `ai_lock_waits_total` | 即时尝试未获得锁，进入限时等锁的次数。包含随后成功、超时或中断的请求 |
 | `ai_call_total` | 按阶段和最终结果计数，一次受保护的调用可包含多次尝试 |
 | `ai_call_attempts_total` | 模型工作线程实际开始执行的次数，包含连接失败 |
 | `ai_call_latency` | 调用保护范围内的耗时，包含重试，不含前置等锁和后续确认保存 |
 | `interview_save_total` | `inserted` 新增成功、`duplicate` 已回查到评分、`failed` 异步保存失败 |
 | `interview_save_retries_total` | 瞬时写入错误触发的额外尝试次数 |
 
-比较压测前后的增量，双实例按相同标签求和。锁内命中次数只统计拿锁后读到缓存的请求，无法直接推导所有等锁次数。模型调用尝试也不能当成供应商计费次数。
+比较压测前后的增量，双实例按相同标签求和。等待次数以 `ai_lock_waits_total` 为准，锁内命中次数只统计拿锁后读到缓存的请求。模型调用尝试也不能当成供应商计费次数。
 
 `/actuator/metrics/ai_call_latency` 展示次数、总时间和最大值。Prometheus 端点还提供单实例 P50、P95、P99。当前配置关闭直方图，单实例分位数不能直接取平均。压测报告使用客户端逐请求耗时计算分位数。
 

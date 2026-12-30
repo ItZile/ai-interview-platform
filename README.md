@@ -1,28 +1,46 @@
 # 智能面试平台 · AI Interview Platform
 
-上传一份 PDF 简历，选择面试题并作答，逐段查看技术、表达和逻辑评分。浏览器内置示例简历和本地模拟模型，无需 API Key 即可体验。多轮追问通过 [SSE 接口](docs/api.md) 提供。
+上传 PDF 简历，逐题作答，实时查看技术深度、表达能力和逻辑性评分。本地模拟模式提供示例简历，无需 API Key 即可体验。在评分后继续接受面试官追问，查看能力分布与单题表现，收藏薄弱题并重练。
 
 **Java 17 · Spring Boot 3 · Spring AI · Redis · Redisson · Resilience4j · MyBatis-Plus · MySQL**
+
+**Vue 3 · TypeScript · Pinia · Vue Router · ECharts · Vite**
 
 [快速启动](#quick-start) · [并发实验](#concurrency) · [评分时序](docs/architecture.md#score-flow) · [故障恢复](docs/running.md#recovery-check) · [接口与监控](docs/api.md)
 
 在双实例冷缓存实验中，**100 个相同的同步评分请求全部成功，模拟模型收到 1 次 HTTP 请求，MySQL 新增 1 条记录**。可以在本机复现实验，分别核对应用指标、模型收包数和数据库行数。
 
+![模拟面试首页，可拖入 PDF 或使用示例简历](docs/images/demo-home.png)
+
 <a id="quick-start"></a>
 
 ## 快速启动
 
-准备 Python 3.11+ 和 Docker Compose（Linux 容器，支持 `up --wait`）。在项目根目录执行以下命令。首次构建需要联网下载镜像和依赖。
+准备 Python 3.11+ 和 Docker Compose（Linux 容器，支持 `up --wait`）。在项目根目录执行以下命令。首次构建需要联网下载镜像和依赖。Docker 自动构建前端，Spring Boot 托管页面。复用旧数据库时，先[创建报告表](docs/running.md#report-upgrade)。
 
 ```bash
 python scripts/compose.py demo
 ```
 
-1. 打开 [本地演示页](http://127.0.0.1:18080/index.html)，确认右上角显示「本地模拟」。账号是 `admin`，密码见首次启动时生成的 `.env.mock` 中的 `DEMO_LOGIN_PASSWORD`。
-2. 点击「使用示例简历」，选一道题。先回答「用缓存」，再补充如何加锁、二次检查和验证效果，观察评分建议的变化。
-3. 点击「提交答案并评分」。分片到达时页面显示预览，确认写入后显示「评分已保存」。在同一会话重交相同答案，观察页面如何直接显示最终评分。
+1. 打开 [本地演示页](http://127.0.0.1:18080/)，确认右上角显示「本地模拟」。点击「登录」，用账号 `admin` 和首次启动时自动生成的 `.env.mock` 中的 `DEMO_LOGIN_PASSWORD` 登录。
+2. 点击「使用示例简历」，或拖入一份含可提取文字的 PDF，点击「上传并出题」。也可先展开「面试设置」，预览本地简历分析，选择岗位、难度、类型、题量与计时提醒。
+3. 点击「提交答案并评分」，也可以按 Ctrl / ⌘ + Enter。页面只提交当前题目和回答，确认写入后显示「评分已保存」。修改回答后可再次评分。
+4. 点击「继续追问」练习如何应对深入提问。切题保留草稿，计时到期仅提醒，不会自动提交。追问不计入分数。
+5. 点击「面试报告」查看三维均分、单题得分和薄弱题。勾选收藏后点击「保存报告」，在「练习记录 → 历史报告」回看或删除。使用共享电脑时请勿保存。
+6. 登录后通过「使用指南 → 查看服务监控与请求合并指标」查看当前实例的模型调用、锁等待、熔断状态及异步写入数据。
+
+**数据范围**　草稿和登录凭证只保留在当前页面。常规评分会写入评分记录。主动保存报告还会将题目、回答、评分与收藏写入 MySQL，浏览器保留随机访问标识。同一浏览器配置、站点、演示账号和模型模式才能找回报告，清除站点数据会失去访问入口。请先删除不需要的报告。
+
+<details>
+<summary>查看逐题作答和评分页面</summary>
 
 ![本地模拟模式下，Redis 面试题的作答、三维评分和改进建议](docs/images/demo-score.png)
+
+[手机端答题](docs/images/demo-mobile.png) · [简历分析](docs/images/demo-plan.png) · [多轮追问](docs/images/demo-chat.png) · [服务监控](docs/images/demo-monitor.png)
+
+![本地模拟面试报告，含能力分布、单题得分和逐题复盘](docs/images/demo-report.png)
+
+</details>
 
 演示模式使用[本地规则](src/main/java/com/example/model/MockInterviewModel.java)生成题目和评分，实际执行 PDF 解析、鉴权、请求合并、SSE 推送和数据库写入。运行 `python scripts/compose.py stop` 停止演示并保留数据。
 
@@ -86,7 +104,7 @@ python scripts/compose.py test-recovery
 |---|---|
 | `mvn test` | Java 测试，无需启动 Redis 和 MySQL |
 | `mvn -Pquality verify` | Spotless 格式检查、测试、打包和 JaCoCo 报告 |
-| `node scripts/test-score-stream.cjs` | 前端 SSE 解析、中文分片及错误处理，需要 Node 20+ |
+| `npm test` | 在 [frontend](frontend) 中执行，先用 Node 22.13+ 运行 `npm ci`。覆盖分题、评分流与报告计算 |
 | `python scripts/compose.py test` | PDF 上传、出题、流式评分、重复保存和追问 |
 | `python scripts/compose.py test-real` | 使用占位密钥验证真实模式启动，跳过外部模型调用 |
 

@@ -70,6 +70,17 @@ docker compose ps
 
 ### 复用旧版 MySQL 数据卷
 
+<a id="report-upgrade"></a>
+
+**从已有评分表的版本升级**　新建数据卷会自动创建 `interview_report`。旧数据卷请先备份，然后使用有建表权限的账号在原库执行 [schema.sql](../src/main/resources/sql/schema.sql) 中的 `CREATE TABLE IF NOT EXISTS interview_report` 段。已有评分表无需清空，旧评分不会自动补出题目和原回答。使用受限业务账号时，给报告表单独授予读写权限。
+
+```sql
+GRANT SELECT, INSERT, UPDATE, DELETE ON interview_platform.interview_report TO 'interview_app'@'%';
+```
+
+**更早的 root 直连版本**
+
+
 旧版应用使用 root 连接数据库。先备份数据和原配置，停止旧版应用，沿用原 Compose 项目名。已有数据卷不会重新执行初始化脚本，也不会根据环境变量自动改密或创建用户。
 
 1. 将旧的 `SPRING_DATASOURCE_PASSWORD` 原值填入 `MYSQL_ROOT_PASSWORD`。给 `SPRING_DATASOURCE_PASSWORD` 设置独立的新密码，建议使用随机十六进制串。保留其他配置。
@@ -90,7 +101,16 @@ SHOW CREATE TABLE interview_platform.interview_record;
 
 ### 1. 环境要求
 
-JDK 17+、Maven 3.8+、MySQL 8、Redis
+JDK 17+、Maven 3.8+、MySQL 8、Redis。需要页面时使用 Node 22.13+ 和 npm，先从项目根目录构建前端。
+
+```bash
+cd frontend
+npm ci
+npm run build
+cd ..
+```
+
+Maven 将 `frontend/dist` 打包到 JAR 的静态资源目录。仅跑后端测试可以不构建前端，这时静态资源测试会跳过。前端开发时可在 `frontend` 运行 `npm run dev`，默认代理到本机 18080 端口的模拟应用。
 
 ### 2. 初始化数据库
 
@@ -151,7 +171,7 @@ mvn spring-boot:run
 |---|---|
 | `mvn test` | JDK 17、Maven。运行全部 Java 测试，包含 Spring 上下文、鉴权、配置、合并、容错、评分流、模型模式和事务。无需启动 MySQL、Redis 或配置密钥。 |
 | `mvn -Pquality verify` | 增加 Spotless 格式检查、应用打包和 JaCoCo 覆盖率报告。 |
-| `node scripts/test-score-stream.cjs` | Node 20+。按字节切分 SSE，验证中文、分片、错误和断流。 |
+| `npm test` | 在 frontend 目录运行。按字节切分 SSE，验证中文、分片、错误、断流与报告统计。 |
 | `python scripts/compose.py test` | 从空数据卷验证模拟模式。通过流式、同步、再次流式提交同一问答，核对分片、最终结果、模型尝试次数和数据库记录数。 |
 | `python scripts/compose.py test-real` | 用占位密钥验证真实模式可启动，跳过模型调用。 |
 | `python scripts/compose.py test-dual` | Python 3.11+、Docker Compose。两台应用共享 Redis、MySQL 和一个本地 HTTP 模拟模型，验证 100 个并发请求的合并、保存和换会话复用。 |
@@ -175,7 +195,11 @@ $env:DEMO_LOGIN_PASSWORD = Read-Host 'Demo password' -MaskInput
 ### 第一阶段 · Java 与浏览器脚本
 
 ```bash
-node scripts/test-score-stream.cjs
+cd frontend
+npm ci
+npm test
+npm run build
+cd ..
 mvn -B -ntp -Pquality verify
 ```
 

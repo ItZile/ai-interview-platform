@@ -17,7 +17,14 @@ import org.springframework.web.servlet.handler.MappedInterceptor;
 public class WebMvcConfig implements WebMvcConfigurer {
     // 容器探针只读取聚合健康状态，指标端点仍需登录。
     private static final String[] PUBLIC_PATHS = {
-        "/user/login", "/index.html", "/static/**", "/error", "/actuator/health", "/ai/mode"
+        "/",
+        "/user/login",
+        "/index.html",
+        "/assets/**",
+        "/static/**",
+        "/error",
+        "/actuator/health",
+        "/ai/mode"
     };
 
     // 限流关闭时容器中没有对应的拦截器。

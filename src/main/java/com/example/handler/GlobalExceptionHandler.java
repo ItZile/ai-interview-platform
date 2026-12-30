@@ -9,10 +9,17 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.server.ResponseStatusException;
 
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<Result<Void>> handleStatus(ResponseStatusException e) {
+        return ResponseEntity.status(e.getStatusCode())
+                .body(Result.error(e.getStatusCode().value(), "请求参数无效或记录不存在"));
+    }
+
     @ExceptionHandler(AiGuardException.class)
     public ResponseEntity<Result<Void>> handleAiGuardException(AiGuardException e) {
         log.warn("AI护栏拦截：stage={}, code={}", e.getStage(), e.getErrorCode());

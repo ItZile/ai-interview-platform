@@ -1,4 +1,4 @@
-# 仅发送 Maven 构建所需的文件。
+# 仅发送 前后端 构建所需的文件。
 **
 !pom.xml
 !src/main/java/**/*.java
@@ -6,4 +6,10 @@
 !src/main/resources/application-mock.yaml
 !src/main/resources/scripts/*.lua
 !src/main/resources/sql/schema.sql
-!src/main/resources/static/index.html
+!frontend/package*.json
+!frontend/index.html
+!frontend/tsconfig.json
+!frontend/vite.config.ts
+!frontend/src/**
+!frontend/public/**
+!frontend/test/**

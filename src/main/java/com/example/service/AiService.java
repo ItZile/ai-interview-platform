@@ -9,11 +9,16 @@ import com.example.guard.AiSingleFlightService;
 import com.example.guard.AiStage;
 import com.example.model.AiMode;
 import com.example.model.InterviewModel;
+import com.example.model.InterviewPlan;
 
 import org.springframework.stereotype.Service;
 
 import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -42,18 +47,57 @@ public class AiService {
         this.aiDistributedDedupService = aiDistributedDedupService;
     }
 
-    public Flux<String> streamChat(String sessionId, String message) {
-        // 先记录本次提问，使它出现在模型读取的最近消息中。
-        chatMemoryService.saveMessage(sessionId, "user", message);
-
-        return model.chat(chatMemoryService.getHistory(sessionId));
+    public Flux<String> streamChat(
+            long userId, String sessionId, String question, String answer, String message) {
+        String thread = AiSingleFlightKeyBuilder.recordKey(sessionId, question, answer, mode);
+        return Flux.defer(
+                        () -> {
+                            var context = new ArrayList<String>();
+                            if (!question.isBlank()) {
+                                context.add("原题：" + question + "\n候选人原回答：" + answer);
+                            }
+                            context.addAll(chatMemoryService.getHistory(userId, thread));
+                            context.add("user:" + message);
+                            var reply = new StringBuilder();
+                            // 只在完整结束时追加一对消息。取消和异常不会提交半轮对话。
+                            Mono<String> commit =
+                                    Mono.<String>fromCallable(
+                                                    () -> {
+                                                        if (reply.toString().isBlank())
+                                                            throw new IllegalStateException(
+                                                                    "模型未返回追问");
+                                                        chatMemoryService.saveTurn(
+                                                                userId,
+                                                                thread,
+                                                                message,
+                                                                reply.toString());
+                                                        return null;
+                                                    })
+                                            .subscribeOn(Schedulers.boundedElastic());
+                            return model.chat(context)
+                                    .timeout(Duration.ofSeconds(45))
+                                    .doOnNext(
+                                            chunk -> {
+                                                if (reply.length() + chunk.length() > 8000)
+                                                    throw new IllegalStateException("追问过长");
+                                                reply.append(chunk);
+                                            })
+                                    .concatWith(commit);
+                        })
+                .subscribeOn(Schedulers.boundedElastic());
     }
 
     public String generateQuestions(String resumeText) {
-        String key = AiSingleFlightKeyBuilder.build(AiStage.RESUME_QUESTION_GEN, resumeText);
+        return generateQuestions(resumeText, InterviewPlan.DEFAULT);
+    }
+
+    public String generateQuestions(String resumeText, InterviewPlan plan) {
+        String key =
+                AiSingleFlightKeyBuilder.build(
+                        AiStage.RESUME_QUESTION_GEN, plan.cacheInput(resumeText));
 
         return executeDeduplicated(
-                key, AiStage.RESUME_QUESTION_GEN, () -> model.questions(resumeText));
+                key, AiStage.RESUME_QUESTION_GEN, () -> model.questions(resumeText, plan));
     }
 
     public String evaluateAnswer(String question, String userAnswer) {
@@ -61,7 +105,8 @@ public class AiService {
     }
 
     public String evaluateAnswer(String question, String userAnswer, Consumer<String> onDelta) {
-        String key = AiSingleFlightKeyBuilder.evaluationKey(question, userAnswer);
+        String key =
+                AiSingleFlightKeyBuilder.evaluationKey("evaluation-v2|" + question, userAnswer);
 
         return executeDeduplicated(
                 key,

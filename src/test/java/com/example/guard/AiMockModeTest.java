@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.example.model.AiMode;
+import com.example.model.InterviewPlan;
 import com.example.model.MockInterviewModel;
 import com.example.service.Evaluation;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -17,6 +18,27 @@ import java.util.List;
 
 class AiMockModeTest {
     private final MockInterviewModel model = new MockInterviewModel(new ObjectMapper());
+
+    @Test
+    void differentPlansHaveIndependentPromptsAndKeys() {
+        var plan = new InterviewPlan("前端", "实习", "基础八股", 10);
+        assertNotEquals(plan.cacheInput("Redis"), InterviewPlan.DEFAULT.cacheInput("Redis"));
+        assertEquals(10, model.questions("Redis", plan).lines().count());
+        assertTrue(model.questions("Redis", plan).contains("页面渲染"));
+        org.junit.jupiter.api.Assertions.assertThrows(
+                org.springframework.web.server.ResponseStatusException.class,
+                () -> new InterviewPlan("前端", "实习", "基础八股", 100));
+    }
+
+    @Test
+    void localAnalysisOnlyPicksProjectLinesAndKnownSkills() {
+        assertEquals(
+                1, InterviewPlan.analyze("Built a product catalog using Redis.").projects().size());
+        var summary = InterviewPlan.analyze("JavaScript\n项目 Vue 和 Redis\n联系电话 123");
+        assertTrue(summary.skills().containsAll(List.of("Vue", "Redis")));
+        assertFalse(summary.skills().contains("Java"));
+        assertEquals(List.of("项目 Vue 和 Redis"), summary.projects());
+    }
 
     @Test
     void questionsReflectResumeAndAvoidEchoingPrivateText() {

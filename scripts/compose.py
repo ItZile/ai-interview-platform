@@ -5,9 +5,12 @@ import http.client
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import subprocess
+import time
 import urllib.parse
+import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 DEMO_VARS = ("MYSQL_ROOT_PASSWORD", "SPRING_DATASOURCE_PASSWORD", "JWT_SECRET_BASE64",
@@ -63,10 +66,16 @@ def demo(stop=False):
 
 
 def check_http(port, login_password, mock):
-    def request(path, expected=200, *, form=None, token=None, pdf=None, binary=False):
+    def request(path, expected=200, *, form=None, token=None, pdf=None, binary=False,
+                workspace=None, report=None, method=None):
         client = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
         headers = {"Authorization": "Bearer " + token} if token else {}
+        if workspace:
+            headers["X-Workspace"] = workspace
         body = None
+        if report:
+            headers["Content-Type"] = "application/json"
+            body = json.dumps(report).encode()
         if form:
             headers["Content-Type"] = "application/x-www-form-urlencoded"
             body = urllib.parse.urlencode(form)
@@ -76,7 +85,7 @@ def check_http(port, login_password, mock):
                     b'filename="resume.pdf"\r\nContent-Type: application/pdf\r\n\r\n'
                     + pdf + b'\r\n--demo-boundary--\r\n')
         try:
-            client.request("POST" if body is not None else "GET", path, body, headers)
+            client.request(method or ("POST" if body is not None else "GET"), path, body, headers)
             response = client.getresponse()
             data = response.read()
             if response.status != expected or not response.getheader("X-Trace-Id"):
@@ -87,9 +96,15 @@ def check_http(port, login_password, mock):
 
     if json.loads(request("/actuator/health")) != {"status": "UP"}:
         raise RuntimeError("Expected only an aggregate UP status")
-    if 'id="resumeFile"' not in request("/index.html"):
-        raise RuntimeError("Missing interview page")
-    for path in ("/hello", "/actuator/metrics", "/actuator/prometheus"):
+    page = request("/index.html")
+    assets = re.findall(r'(?:href|src)="(/assets/[^"]+)"', page)
+    if 'id="app"' not in page or not any(a.endswith(".js") for a in assets):
+        raise RuntimeError("Missing compiled Vue page")
+    for asset in assets + ["/assets/interviewer.svg", "/assets/upload.svg"]:
+        if not request(asset):
+            raise RuntimeError(f"Missing interview asset: {asset}")
+    for path in ("/hello", "/actuator/metrics", "/actuator/prometheus",
+                 "/interview/metrics", "/interview/reports"):
         request(path, 401)
     login = request("/user/login", form={"username": "admin", "password": login_password})
     token = login.partition("Token:")[2].strip()
@@ -105,7 +120,8 @@ def check_http(port, login_password, mock):
     question = request("/resume/upload", token=token, pdf=sample)
     if "Redis" not in question or "3." not in question:
         raise RuntimeError("PDF upload did not produce Redis interview questions")
-    form = dict(question=question, userAnswer="A lock avoids 100 repeated requests", sessionId="test")
+    form = dict(question=question.splitlines()[0], userAnswer="A lock avoids 100 repeated requests",
+                sessionId="session_" + str(uuid.uuid4()))
     path = "/interview/evaluate"
     stream = request(path + "/stream", token=token, form=form).replace("\r\n", "\n")
     frames = [f.split("\ndata:", 1) for f in stream.strip().split("\n\n")]
@@ -129,6 +145,36 @@ def check_http(port, login_password, mock):
     chat = request("/ai/stream?sessionId=test&message=Redis", token=token)
     if "data:" not in chat or "Redis" not in chat.replace("data:", "").replace("\n", ""):
         raise RuntimeError("Missing mock follow-up")
+    # Stay within the normal ten requests per second when exercising the extended UI.
+    time.sleep(1.1)
+    dashboard = json.loads(request("/interview/metrics", token=token))
+    if dashboard["score"]["calls"] != 1 or dashboard["duplicate"] != 2:
+        raise RuntimeError("Dashboard must reflect the actual attempts and writes")
+    workspace = secrets.token_hex(32)
+    archive = "/interview/reports"
+    report = dict(session=form["sessionId"], started=1, entries=[
+        dict(index=0, question=form["question"], answer=form["userAnswer"], date=2, favorite=True)])
+    request(archive, token=token, workspace=workspace, report=report)
+    saved = json.loads(request(archive, token=token, workspace=workspace))["reports"]
+    if len(saved) != 1 or saved[0]["entries"][0]["score"] != score:
+        raise RuntimeError("Report must use the saved score")
+    another = secrets.token_hex(32)
+    if json.loads(request(archive, token=token, workspace=another))["reports"]:
+        raise RuntimeError("Unexpected report in an empty workspace")
+    if not json.loads(request(archive + "/" + form["sessionId"], token=token,
+                              workspace=workspace, method="DELETE")):
+        raise RuntimeError("Report not deleted")
+    if "Redis" not in json.loads(request("/resume/analyze", token=token, pdf=sample))["skills"]:
+        raise RuntimeError("Local analysis did not extract Redis")
+    follow = dict(sessionId=form["sessionId"], question=form["question"],
+                  answer=form["userAnswer"], message="Redis")
+    for turn in range(2):
+        response = request("/ai/follow-up", token=token, form=follow)
+        reply = "".join(json.loads(line[5:])["text"] for line in response.splitlines()
+                        if line.startswith("data:"))
+        if "event:done" not in response or ("上一轮" in reply) != bool(turn):
+            raise RuntimeError("Unexpected follow-up history")
+    print("Dashboard, private report, analysis and two-turn follow-up passed.", flush=True)
 
 
 def smoke(action):

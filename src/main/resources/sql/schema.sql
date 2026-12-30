@@ -14,6 +14,18 @@ CREATE DATABASE IF NOT EXISTS interview_platform
 
 USE interview_platform;
 
+-- 主动收藏的报告与异步评分记录独立。旧库可重复执行本文件创建该表。
+CREATE TABLE IF NOT EXISTS interview_report (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL,
+    workspace CHAR(64) NOT NULL,
+    session_id VARCHAR(64) COLLATE utf8mb4_bin NOT NULL,
+    started BIGINT NOT NULL,
+    entries JSON NOT NULL,
+    UNIQUE KEY uk_report (user_id, workspace, session_id),
+    KEY idx_report_page (user_id, workspace, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- ------------------------------------------------------------
 -- 1. 用户表（对应 pojo.User，@TableName("t_user")）
 --    注：实体类只有 id/username/password/realName 四个字段，

@@ -194,6 +194,8 @@ class AiDistributedDedupServiceTest {
                 assertThrows(
                         AiGuardException.class, () -> service.execute(KEY, () -> fail("绕过锁调用")));
         assertEquals(AiErrorCode.AI_TIMEOUT, error.getErrorCode());
+        assertEquals(1, metrics.counter("ai_lock_waits_total", "stage", "ANSWER_EVALUATE").count());
+        assertEquals(2, Collections.frequency(events, "tryLock"));
         assertEquals(1, lockAttempts());
         assertFalse(events.contains("unlock"));
     }

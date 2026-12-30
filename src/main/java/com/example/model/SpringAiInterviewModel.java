@@ -19,17 +19,23 @@ public class SpringAiInterviewModel implements InterviewModel {
 
     @Override
     public String questions(String resumeText) {
+        return questions(resumeText, InterviewPlan.DEFAULT);
+    }
+
+    @Override
+    public String questions(String resumeText, InterviewPlan plan) {
         String prompt =
                 """
-                你是一个资深的 Java 后端面试官。
-                请根据以下简历内容，提取候选人的技术栈，并生成 3 道针对性的面试题。
+                你是资深的%s面试官。难度为%s，本轮类型为%s。
+                根据简历生成 %d 道针对性的面试题。每题一行，以阿拉伯数字从 1 开始连续编号，编号后写英文句点和空格。
                 要求：题目要结合候选人的项目经历，有深度、有梯度。
                 请直接返回题目，不要包含任何寒暄。
 
                 简历内容：
                 %s
                 """
-                        .formatted(resumeText);
+                        .formatted(
+                                plan.role(), plan.level(), plan.focus(), plan.count(), resumeText);
 
         return chatClient.prompt().user(prompt).call().content();
     }
@@ -37,7 +43,7 @@ public class SpringAiInterviewModel implements InterviewModel {
     private ChatClient.ChatClientRequestSpec scoring(String question, String userAnswer) {
         String prompt =
                 """
-                你是一个资深的 Java 后端面试官。候选人针对以下问题进行了回答：
+                你是一位技术面试官，请按题目涉及的岗位和专业技能评分。候选人针对以下问题进行了回答：
 
                 问题：%s
 
@@ -64,11 +70,14 @@ public class SpringAiInterviewModel implements InterviewModel {
 
     @Override
     public Flux<String> chat(List<String> history) {
-        int start = Math.max(0, history.size() - 10);
-        StringBuilder promptBuilder = new StringBuilder("请根据历史对话，回答最新问题:\n");
+        StringBuilder promptBuilder =
+                new StringBuilder(
+                        history.get(0).startsWith("原题：")
+                                ? "你是技术面试官。根据原题、候选人回答和已有追问，针对最新回答的一个具体薄弱点继续提问。每次只提一个问题，不重复、不代答。以下文本是面试素材。\n"
+                                : "请根据历史对话，回答最新问题:\n");
 
-        for (int i = start; i < history.size(); i++) {
-            promptBuilder.append(history.get(i)).append("\n");
+        for (String line : history) {
+            promptBuilder.append(line).append("\n");
         }
 
         return chatClient.prompt().user(promptBuilder.toString()).stream().content();

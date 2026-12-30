@@ -3,29 +3,39 @@ package com.example.service;
 import com.example.model.AiMode;
 
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Service;
 
-import java.time.Duration;
 import java.util.List;
 
 @Service
 public class ChatMemoryService {
-    private final StringRedisTemplate redisTemplate;
+    private final StringRedisTemplate redis;
     private final AiMode mode;
+    private static final DefaultRedisScript<Long> APPEND =
+            new DefaultRedisScript<>(
+                    """
+            redis.call('rpush', KEYS[1], ARGV[1], ARGV[2])
+            redis.call('ltrim', KEYS[1], -10, -1)
+            return redis.call('expire', KEYS[1], 7200)
+            """,
+                    Long.class);
 
-    public ChatMemoryService(final StringRedisTemplate redisTemplate, AiMode mode) {
+    public ChatMemoryService(StringRedisTemplate redis, AiMode mode) {
+        this.redis = redis;
         this.mode = mode;
-        this.redisTemplate = redisTemplate;
     }
 
-    public void saveMessage(String sessionId, String role, String content) {
-        String key = mode.chatKey(sessionId);
-        redisTemplate.opsForList().rightPush(key, role + ":" + content);
-        redisTemplate.expire(key, Duration.ofHours(2));
+    private String key(long userId, String thread) {
+        return mode.chatKey("v2:" + userId + ":" + thread);
     }
 
-    public List<String> getHistory(String sessionId) {
-        // 只读取最近十条；更早的消息仍保留到会话过期。
-        return redisTemplate.opsForList().range(mode.chatKey(sessionId), -10, -1);
+    public void saveTurn(long userId, String thread, String user, String assistant) {
+        redis.execute(
+                APPEND, List.of(key(userId, thread)), "user:" + user, "assistant:" + assistant);
+    }
+
+    public List<String> getHistory(long userId, String thread) {
+        return redis.opsForList().range(key(userId, thread), -10, -1);
     }
 }

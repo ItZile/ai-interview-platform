@@ -62,7 +62,24 @@ class DemoApplicationTests {
     }
 
     @Test
+    void interviewPageAndItsAssetsArePublic() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(
+                getClass().getResource("/static/index.html") != null, "Build frontend first");
+        mvc.perform(get("/")).andExpect(status().isOk());
+        for (String path :
+                new String[] {
+                    "/index.html",
+                    "/assets/logo.svg",
+                    "/assets/interviewer.svg",
+                    "/assets/upload.svg"
+                }) {
+            mvc.perform(get(path)).andExpect(status().isOk());
+        }
+    }
+
+    @Test
     void applicationAndMetricsRequireLogin() throws Exception {
+        mvc.perform(get("/demo/resume.pdf")).andExpect(status().isUnauthorized());
         mvc.perform(get("/hello")).andExpect(status().isUnauthorized());
         mvc.perform(get("/actuator/prometheus")).andExpect(status().isUnauthorized());
     }

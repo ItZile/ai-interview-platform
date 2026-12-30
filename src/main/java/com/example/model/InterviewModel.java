@@ -8,6 +8,10 @@ import java.util.List;
 public interface InterviewModel {
     String questions(String resume);
 
+    default String questions(String resume, InterviewPlan plan) {
+        return questions(resume);
+    }
+
     String evaluate(String question, String answer);
 
     Flux<String> streamEvaluation(String question, String answer);

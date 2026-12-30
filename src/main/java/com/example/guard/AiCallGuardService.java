@@ -137,6 +137,12 @@ public class AiCallGuardService {
         }
     }
 
+    public String circuitState(String stage) {
+        if (Boolean.FALSE.equals(properties.getEnable())) return "DISABLED";
+        var breaker = circuitBreakers.get(stage);
+        return breaker == null ? "IDLE" : breaker.getState().name();
+    }
+
     private CircuitBreaker newCircuitBreaker(String stage) {
         CircuitBreakerConfig config =
                 CircuitBreakerConfig.custom()

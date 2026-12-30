@@ -32,8 +32,12 @@ jobs:
         with:
           node-version: '22'
           package-manager-cache: false
-      - name: Test the browser SSE parser
-        run: node scripts/test-score-stream.cjs
+      - name: Build Vue and test the browser workflow
+        working-directory: frontend
+        run: |
+          npm ci --ignore-scripts
+          npm test
+          npm run build
       - name: Check Java formatting, run tests and package the app
         run: mvn -B -ntp -Pquality clean verify
       - name: Collect JaCoCo coverage and test results
